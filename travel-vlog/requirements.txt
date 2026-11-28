@@ -1,0 +1,9 @@
+# Core (checks, QA report, vlog.py, cover tools): enough for the tests.
+pillow
+numpy
+# Renderer (scripts/project_renderer/render_p.py) and voice-based checks.
+# opencv-python-headless  -> face detection (beauty filter decision) and shake score
+# faster-whisper          -> VAD snapping in the renderer, check_vad.py, check_sync.py (CUDA build of ctranslate2 optional)
+# pyJianYingDraft         -> export_jianying_draft.py (editable 剪映 draft for hand tweaks; one-way)
+# edge-tts                -> AI narration (edl "vo"); this one talks to Microsoft's online TTS service
+# External: FFmpeg/FFprobe with libass + vidstab (+ h264_nvenc for the renderer's default encoder), fonts named in renderer_config.py.

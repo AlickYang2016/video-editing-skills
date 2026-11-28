@@ -1,0 +1,4 @@
+interface:
+  display_name: "旅行 Vlog 剪辑与多语字幕"
+  short_description: "保留原声，复用缓存，制作中英地名与多语字幕的旅行短片、完整版和审阅交付"
+  default_prompt: "请用 $travel-vlog-editor 延续现有旅行剪辑工程，先核对素材与最新要求，再制作可审阅的新版本。"
