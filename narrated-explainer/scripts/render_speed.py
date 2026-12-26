@@ -38,6 +38,7 @@ Command line:  python -X utf8 render_speed.py [--size 1920x1080] [--refresh]    
 import contextlib
 import ctypes
 import json
+import math
 import os
 import socket
 import subprocess
@@ -50,6 +51,7 @@ from concurrent.futures.process import BrokenProcessPool
 HARDWARE = {"h264": ["h264_nvenc", "h264_qsv", "h264_amf"], "hevc": ["hevc_nvenc", "hevc_qsv", "hevc_amf"]}
 SOFTWARE = {"h264": "libx264", "hevc": "libx265"}
 CACHE_DAYS = 7
+WINDOWS_POOL_MAX = 61   # ProcessPoolExecutor raises ValueError above this on Windows
 
 
 # ---- this PC, right now ----
@@ -79,17 +81,28 @@ def cpu_busy(sample=0.5):
     return max(0.0, min(100.0, 100.0 * os.getloadavg()[0] / (os.cpu_count() or 1)))
 
 
+def _count(estimate):
+    """An estimate as a process count of at least 1; one that is not a finite number allows a single process."""
+    return max(1, int(estimate)) if math.isfinite(estimate) else 1
+
+
 def workers(per_worker_gb=1.0, leave_cores=2, leave_gb=3.0, jobs=None, cap=None, explain=False):
     """How many drawing processes to start now: the smaller of what the idle cores and the free RAM allow.
-    leave_cores / leave_gb stay free for the encoder, background programs and whatever the owner is doing on the PC."""
+    leave_cores / leave_gb stay free for the encoder, background programs and whatever the owner is doing on the PC.
+    What cannot be read or makes no sense (unknown load or RAM, NaN, a negative per_worker_gb) counts as "no room": 1."""
     cores = os.cpu_count() or 1
-    busy = cpu_busy()
-    total, free = ram_gb()
-    by_cpu = max(1, int(cores * (100 - busy) / 100) - leave_cores)
-    by_mem = max(1, int((free - leave_gb) / max(0.05, per_worker_gb)))
+    try: busy = cpu_busy()
+    except (OSError, ValueError): busy = 100.0
+    if not isinstance(busy,(int,float)) or not 0 <= busy <= 100: busy = 100.0
+    try: total, free = ram_gb()
+    except (OSError, ValueError): total = free = 0.0   # e.g. macOS has no SC_AVPHYS_PAGES
+    if not isinstance(total,(int,float)) or not math.isfinite(total): total=0.0
+    if not isinstance(free,(int,float)) or not math.isfinite(free): free=0.0
+    by_cpu = _count(cores * (100 - busy) / 100 - leave_cores)
+    by_mem = _count((free - leave_gb) / max(0.05, per_worker_gb)) if per_worker_gb >= 0 else 1   # NaN >= 0 is False
     n = min(by_cpu, by_mem)
     if jobs is not None: n = min(n, max(1, jobs))
-    if cap: n = min(n, cap)
+    if cap: n = min(n, max(1, cap))
     if explain:
         return dict(workers=n, cores=cores, cpu_busy=round(busy), ram_total_gb=round(total, 1), ram_free_gb=round(free, 1),
                     by_cpu=by_cpu, by_ram=by_mem, limited_by="ram" if by_mem < by_cpu else "cores")
@@ -102,6 +115,7 @@ def run_parallel(func, jobs, workers_n=None, init=None, initargs=(), on_done=Non
     An exception raised by func itself is a bug in the drawing code and is raised here, not retried."""
     jobs = list(jobs)
     n = workers_n or workers(jobs=len(jobs), **workers_kw)
+    if os.name == "nt": n = min(n, WINDOWS_POOL_MAX)
     results, done, todo = [None] * len(jobs), set(), list(range(len(jobs)))
     while todo:
         try:
@@ -126,6 +140,42 @@ def _cache_file():
     return os.path.join(tempfile.gettempdir(), "render_speed_encoders.json")
 
 
+def _load_cache():
+    """The remembered answers, or {} when the file is missing or damaged."""
+    try:
+        with open(_cache_file(), encoding="utf-8") as f: cache = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return cache if isinstance(cache, dict) else {}
+
+
+def _save_cache(cache):
+    """Replace the cache file in one step: a write that fails half way leaves the old answers as they were."""
+    path = _cache_file()
+    fd, part = tempfile.mkstemp(prefix="render_speed_encoders.", suffix=".part", dir=os.path.dirname(path))
+    try:
+        with open(fd, "w", encoding="utf-8") as f: json.dump(cache, f, ensure_ascii=False, indent=1)
+        os.replace(part, path)
+    except BaseException:
+        with contextlib.suppress(OSError): os.remove(part)
+        raise
+
+
+def _choose(tested, codec):
+    return next((n for n in HARDWARE[codec] if tested[n]["ok"]), SOFTWARE[codec])
+
+
+def _usable(hit, codec):
+    """True for a complete cache entry at most CACHE_DAYS old. Damaged, contradictory or future-dated ones are tested again."""
+    try:
+        tested = hit["tested"]
+        return (0 <= time.time() - hit["at"] <= CACHE_DAYS * 86400 and set(tested) == set(HARDWARE[codec])
+                and all(isinstance(r["ok"], bool) and "seconds" in r and isinstance(r["error"], list) for r in tested.values())
+                and hit["use"] == _choose(tested, codec))
+    except (KeyError, TypeError, AttributeError, OverflowError):
+        return False
+
+
 def test_encoders(ffmpeg="ffmpeg", codec="h264", size="1920x1080"):
     """Encode one second at `size` with each hardware encoder; {name: {"ok": bool, "seconds": float, "error": str}}."""
     out = {}
@@ -143,16 +193,14 @@ def test_encoders(ffmpeg="ffmpeg", codec="h264", size="1920x1080"):
 def encoder(ffmpeg="ffmpeg", codec="h264", size="1920x1080", refresh=False, explain=False):
     """The encoder to use on this PC for this frame size: the first hardware encoder that really encodes, else software."""
     key = f"{socket.gethostname()}|{ffmpeg}|{codec}|{size}"
-    cache = {}
-    with contextlib.suppress(OSError, ValueError):
-        cache = json.load(open(_cache_file(), encoding="utf-8"))
+    cache = _load_cache()
     hit = cache.get(key)
-    if refresh or not hit or time.time() - hit.get("at", 0) > CACHE_DAYS * 86400:
+    if refresh or not _usable(hit, codec):
         tested = test_encoders(ffmpeg, codec, size)
-        hit = dict(at=time.time(), tested=tested, use=next((n for n in HARDWARE[codec] if tested[n]["ok"]), SOFTWARE[codec]))
+        hit = dict(at=time.time(), tested=tested, use=_choose(tested, codec))
         cache[key] = hit
-        with contextlib.suppress(OSError):
-            json.dump(cache, open(_cache_file(), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with contextlib.suppress(OSError, ValueError):   # not being able to remember the answer is no reason to stop
+            _save_cache(cache)
     return hit if explain else hit["use"]
 
 

@@ -66,6 +66,19 @@ def cell(value):
     return str(value).replace('|', '\\|').replace('\n', '<br>')
 
 
+def measured(value):
+    """True for a usable measurement: a real, finite number. NaN compares False with every limit, so it would pass them all."""
+    try: return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError: return False
+
+
+def seconds(value):
+    """An ffprobe duration as a number, or None when it is absent or unusable ('N/A', 'nan')."""
+    try: t = float(value)
+    except (TypeError, ValueError, OverflowError): return None
+    return t if math.isfinite(t) else None
+
+
 def table(headers, rows):
     return '\n'.join(['| ' + ' | '.join(headers) + ' |', '| ' + ' | '.join(['---'] * len(headers)) + ' |'] +
                      ['| ' + ' | '.join(cell(v) for v in row) + ' |' for row in rows])
@@ -125,21 +138,29 @@ def profile_notes(profile):
 
 def technical_notes(durations, lufs=None, peak=None, decode_rc=None, decode_errors=()):
     """Row 29: the finished file itself. durations = {'audio': s, 'video': s}; lufs / peak from ebur128 on the
-    encoded audio; decode_rc / decode_errors from a full decode (None = not run)."""
+    encoded audio; decode_rc / decode_errors from a full decode (None = not run).
+    A value that is not a usable measurement is NOT_CHECKED, never PASS."""
     notes = []
     if set(durations) != {'audio', 'video'}: notes.append((NOT_CHECKED, f'ffprobe 缺音频或视频流时长: {durations}'))
+    elif not all(measured(t) and t >= 0 for t in durations.values()):
+        notes.append((NOT_CHECKED, f'AUD-10 音频或视频流时长不是有效数值，没比音画长度: {durations}'))
     else:
         delta = abs(durations['video'] - durations['audio'])
-        notes.append((BROKEN if delta > AV_DELTA else PASS, f'AUD-10 音画时长差 {delta:.3f} s（容差 {AV_DELTA} s）: {durations}'))
+        if delta <= AV_DELTA and not all(durations.values()):   # two empty streams agree, but nothing was compared
+            notes.append((NOT_CHECKED, f'AUD-10 流时长为 0，没比音画长度: {durations}'))
+        else: notes.append((BROKEN if delta > AV_DELTA else PASS, f'AUD-10 音画时长差 {delta:.3f} s（容差 {AV_DELTA} s）: {durations}'))
     if decode_rc is None: notes.append((NOT_CHECKED, '没做完整解码，没测响度和真峰值'))
     else:
         if decode_rc or decode_errors:
             notes.append((BROKEN, f'完整解码出错（退出码 {decode_rc}）: ' + ' / '.join(list(decode_errors)[:3])))
         else: notes.append((PASS, '完整解码无错误'))
-        if lufs is None or peak is None: notes.append((NOT_CHECKED, 'ebur128 没给出响度/真峰值（没有音轨？）'))
+        if lufs is None and peak is None: notes.append((NOT_CHECKED, 'ebur128 没给出响度/真峰值（没有音轨？）'))
         else:
-            notes.append((BROKEN if abs(lufs - LUFS) > LUFS_TOL else PASS, f'响度 {lufs} LUFS（目标 {LUFS} ± {LUFS_TOL}）'))
-            notes.append((BROKEN if peak > TRUE_PEAK else PASS, f'真峰值 {peak} dBTP（上限 {TRUE_PEAK}；超了用 tp_fix.py 只重做音频）'))
+            # judged one by one: an unusable value must not hide a real fault in the other
+            if not measured(lufs): notes.append((NOT_CHECKED, f'响度读数无效，没查: {lufs}'))
+            else: notes.append((BROKEN if abs(lufs - LUFS) > LUFS_TOL else PASS, f'响度 {lufs} LUFS（目标 {LUFS} ± {LUFS_TOL}）'))
+            if not measured(peak): notes.append((NOT_CHECKED, f'真峰值读数无效，没查: {peak}'))
+            else: notes.append((BROKEN if peak > TRUE_PEAK else PASS, f'真峰值 {peak} dBTP（上限 {TRUE_PEAK}；超了用 tp_fix.py 只重做音频）'))
     return notes
 
 
@@ -268,7 +289,7 @@ class Report:
             states.append(NOT_CHECKED); self.note(nums, NOT_CHECKED, f'{name}: 检查对象为空')
         if name == 'bed_gap':
             gap, floor = data.get('bed_gap_db'), data.get('min_gap_db', 8)
-            if data.get('insufficient') or gap is None:
+            if data.get('insufficient') or not measured(gap):
                 states.append(NOT_CHECKED); self.note(nums, NOT_CHECKED, 'bed_gap: 可比较的声音窗口不足')
             elif gap < floor:
                 states.append(NOTE); self.note(nums, NOTE, f'bed_gap_db={gap} 低于默认 {floor} dB：听一下无人声段是否太响、有没有盖住创作者的声音')
@@ -356,19 +377,26 @@ class Report:
         if missing:
             self.note([29], BROKEN, '成片缺' + '、'.join(missing))
             return
-        durations = {s['codec_type']: float(s['duration']) for s in streams if s.get('duration') and s['codec_type'] in ('audio', 'video')}
-        try: self.duration = max(float(media.get('format', {}).get('duration') or 0), *durations.values(), self.duration)
-        except (ValueError, TypeError): pass
+        durations = {s['codec_type']: seconds(s.get('duration')) for s in streams
+                     if s.get('codec_type') in ('audio', 'video') and seconds(s.get('duration')) is not None}
+        self.duration = max(seconds((media.get('format') or {}).get('duration')) or 0, *durations.values(), self.duration)
         rc, errors, lufs, peak = None, [], None, None
         if not self.a.skip_decode:
             try:
                 p = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-xerror', '-i', str(v), '-af', 'ebur128=peak=true', '-f', 'null', '-'],
                                    capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=max(self.a.timeout, 1800))
                 rc, log = p.returncode, p.stderr
-                errors = [line.strip() for line in log.splitlines() if re.search(r'error|corrupt|invalid data', line, re.I)]
-                found_i, found_p = re.findall(r'I:\s*(-?[\d.]+) LUFS', log), re.findall(r'Peak:\s*(-?[\d.]+) dBFS', log)
-                lufs = float(found_i[-1]) if found_i else None
-                peak = float(found_p[-1]) if found_p else None
+                # "Input #0, ..., from '<path>':" repeats the file name, which may itself contain one of these words
+                errors = [line.strip() for line in log.splitlines()
+                          if not line.startswith('Input #') and re.search(r'error|corrupt|invalid data', line, re.I)]
+                # A progress line is not the final integrated measurement.
+                stats = log.rsplit('Summary:', 1)[-1].rsplit('Integrated loudness:', 1)[-1]
+                def reading(label, unit):
+                    values = re.findall(rf'(?m)^\s*{label}:\s*(\S+)\s+{unit}\b', stats)
+                    if not values: return None
+                    try: return float(values[-1])
+                    except (ValueError, OverflowError): return None
+                lufs, peak = reading('I', 'LUFS'), reading('Peak', 'dBFS')
             except (OSError, subprocess.TimeoutExpired) as e:
                 self.note([29], NOT_CHECKED, f'完整解码没跑成: {e}')
                 rc, errors = None, []
