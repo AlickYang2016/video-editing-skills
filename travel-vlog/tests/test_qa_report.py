@@ -35,6 +35,33 @@ def rows_of(text):
 
 
 class ReportTest(unittest.TestCase):
+    def test_technical_pass_does_not_certify_speech(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = qa_report.Report.__new__(qa_report.Report)
+            report.evidence = root
+            report.a = SimpleNamespace(output=root / 'qa.md')
+            report.notes = {n: [(qa_report.PASS, 'ok')] for n in qa_report.RULES}
+            report.broken, report.timed, report.runs, report.inputs, report.sections = [], [], {}, {}, []
+            self.assertEqual(report.write(), 0)
+            text = report.a.output.read_text(encoding='utf-8')
+            self.assertEqual(set(rows_of(text).values()), {'PASS'})
+            self.assertIn('Astra 独立实听或人工实听', text)
+            for item in ('像真人说话', '语气', '语调', '停顿', '读音', '反 AI 感'):
+                self.assertIn(f'| {item} | 未验证 |', text)
+
+    def test_export_audit_keeps_listening_separate(self):
+        import vlog
+
+        media = {'streams': [{'codec_type': kind, 'duration': '10'} for kind in ('video', 'audio')]}
+        cfg = {'ffmpeg': 'ffmpeg', 'video_rect': [0, 0, 1920, 1080]}
+        with (patch.object(vlog, 'probe', return_value=media),
+              patch.object(vlog, 'decode'), patch.object(vlog, 'run') as command):
+            command.return_value.stderr = 'I: -16 LUFS Peak: -2 dBFS'
+            result = vlog.audit(cfg, Path('clip.mp4'), 10)
+        self.assertEqual(result['status'], 'TECHNICAL_PASS_REVIEW_REQUIRED')
+        self.assertIn('Full listening (Astra or human)', result['not_certified'])
+
     def test_missing_and_unreadable_inputs_are_not_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

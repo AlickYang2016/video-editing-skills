@@ -6,7 +6,7 @@ Every row of the report ends as one of three outcomes (qa.md):
                stream is BROKEN; so is a land leg of the route map drawn across water (check_routes.py, row 24).
   NOTE         a check found something for the editor to read and judge; a departure gets one line in the delivery note.
   NOT_CHECKED  an input file or the data was missing, or a check could not run. Never a failure.
-plus 人工抽查 (what only a person can check) and PASS.
+plus 人工抽查 (requires review outside the script) and PASS.
 
 Sidecars default to the final ASS directory, never another version's work directory.
 Source times and timeline times are kept distinct. A plan is not render evidence.
@@ -48,7 +48,7 @@ HEADER = ('结果分三种。**BROKEN（坏了）**：成片不在或读不了�
           '切点落在一句话或一个字中间、地名条和现有 GPS 或创作者说的地方矛盾；修好再交，只有它让本脚本返回 1。'
           '**NOTE（提醒）**：节奏、占比、标注、转场长短、卡片时机和间隔、重复用镜头、背景音高低、数量和基准对照；'
           '看了自己判断，没照做的在交付说明里写一句。**NOT_CHECKED（没查）**：缺输入文件或数据、检查没跑成；照实写没查，不算不合格。'
-          '「人工抽查」是工具做不了、要人看或听的项；PASS 是自动检查跑完没发现问题。')
+          '「人工抽查」指脚本之外另查的项；PASS 是自动检查跑完没发现问题。')
 
 
 def read_json(path):
@@ -546,7 +546,7 @@ class Report:
         if benchmarks.is_dir():
             self.section('项目基准来源文件', ['文件', '核对'], [[p.name, '来源 URL / 用途待人工确认'] for p in benchmarks.iterdir() if p.is_file()])
         manual = {
-            1: '回听识别不出或很嘈杂的说话段', 2: '换了配乐的话，听换曲点', 4: '看地名条首帧是不是到了那个地方',
+            1: '按语音听审回听识别不出或很嘈杂的说话段', 2: '换了配乐的话，听换曲点', 4: '看地名条首帧是不是到了那个地方',
             5: '复听疑似半句的切口', 6: '核对开头一分钟里有没有同一个画面出现两次（开头用过、后面再出现的不算）', 7: '核对冷开场原话',
             8: '切到新场景前创作者的话说完了、留了一口气', 9: '听旁白下的环境声', 10: '核对到达镜头和讲到地点的旁白',
             11: '核对创作者说到的东西有讲解、插图对得上', 12: '对照上一版和创作者的修改意见', 13: '核对专名、外来词和拿不准的句子',
@@ -558,7 +558,7 @@ class Report:
             27: '成片里有没有渲染器做不了的软转场', 28: '基准来源和用途',
         }
         samples = sorted({round(self.duration * p, 2) for p in (.1, .3, .5, .7, .9)})
-        self.section('人工抽查时间点（工具看不了，要人看、听）', ['行', '要看什么', '时间点'],
+        self.section('人工抽查时间点（供复看、复听）', ['行', '要看什么', '时间点'],
                      [[n, reason, ', '.join(stamp(t) for t in samples)] for n, reason in manual.items()])
         for n, reason in manual.items(): self.note([n], MANUAL, reason + '；时间点见抽查表')
         scene_rows = []
@@ -592,11 +592,16 @@ class Report:
         counts = Counter(self.state(n) for n in RULES)
         result = 1 if counts[BROKEN] else 0
         text = (f'**退出码 {result}。退出码 0 只表示「查了的项里没发现坏了的」，不表示「全都查过了」。'
-                f'本次有 {counts[NOT_CHECKED]} 行没查（NOT_CHECKED），{counts[MANUAL]} 行要人看、听（人工抽查）。**\n\n')
+                f'本次有 {counts[NOT_CHECKED]} 行没查（NOT_CHECKED），{counts[MANUAL]} 行待复核（人工抽查）。**\n\n')
         text += (f'QA 总结：{counts[BROKEN]} 行坏了（BROKEN），{counts[NOTE]} 行有提醒（NOTE），{counts[NOT_CHECKED]} 行没查（NOT_CHECKED），'
                 f'{counts[MANUAL]} 行只剩人工抽查，{counts[PASS]} 行 PASS；共 {len(RULES)} 行，退出码 {result}。'
                 '同一行里有几种结果时，按 BROKEN > NOTE > NOT_CHECKED > 人工抽查 > PASS 显示最重的一种。\n\n')
         text += HEADER + '\n\n'
+        text += ('## 语音听审记录模板\n\n'
+                 'Astra 独立实听或人工实听当前成片，任选其一。另记成片 SHA-256、音轨来源、实听方和覆盖时码。'
+                 '六项均有听感依据且逐项通过才算听审通过。脚本不判听感。\n\n')
+        text += table(['项目', '结论', '时码与听感依据'],
+                      [[item, '未验证', ''] for item in ('像真人说话', '语气', '语调', '停顿', '读音', '反 AI 感')]) + '\n\n'
         text += '只读检查；没有渲染，也没有修改视频。计划时间不等于成片时间。\n\n'
         order = lambda r: float('inf') if r[0] is None else r[0]
         text += '## 坏了（BROKEN，按时间）\n\n' + ('\n'.join(f'- {stamp(t)} · {rule} · {message}' for t, rule, message in sorted(self.broken, key=order)) or '没有检出；没查的行见下表。') + '\n\n'

@@ -62,4 +62,4 @@ peak above −1 dBFS, an audio stream that differs from the master, unexpected b
 delivery. These match the "broken" outcome in SKILL.md §七. What it cannot judge is left to
 you: look at the shot overview, the longest captions and every moment with a fact card; if an overlay hides
 a face or an important exhibit, move or retime it. Listening to the whole film and publishing are separate
-from these checks.
+from these checks. For [speech review](qa.md#语音听审), use either independent listening by Astra or human listening to the current export. Both `speech_review` and the legacy `full_human_listening` field remain `NOT_CERTIFIED` in the technical report.

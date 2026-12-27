@@ -29,6 +29,7 @@ flowchart TD
         media --> technical["technical_notes: stream lengths, decode, loudness, true peak"]
         technical --> rows
         rows --> result["Markdown report; exit 1 only if a row is BROKEN"]
+        result --> listen["Review spoken audio separately: independent Astra or human listener"]
     end
 
     subgraph explainer["narrated-explainer: render_speed.py"]
@@ -41,6 +42,12 @@ flowchart TD
         probe -->|"replaced in one step"| cache
     end
 ```
+
+### Listening and publishing
+
+For spoken audio, have Astra listen independently or have a person listen. One review is enough. Check the actual mix for human delivery, tone, intonation, pauses, pronunciation and telltale signs of synthetic speech. Recheck affected lines and transitions after fixes. A transcript or a clean report alone cannot establish that the speech sounds natural.
+
+Creators can publish their own work. An assistant can submit on their behalf within an explicit agreement covering a single item, a batch or ongoing work. Preparing a package alone does not grant that permission.
 
 ### `qa_report.py`: check a finished vlog
 
@@ -55,7 +62,7 @@ It needs `ffprobe` and `ffmpeg` on `PATH`. It reads the film and the plan; it do
 | `BROKEN` | Fix before delivery. The only outcome that makes the script exit 1 |
 | `NOTE` | Something for the editor to read and judge |
 | `NOT_CHECKED` | An input was missing, a check could not run, or a measurement was unusable (for example `NaN` or `N/A`). Not a failure, and not a pass |
-| `人工抽查` | Only a person can check this, by watching or listening |
+| `人工抽查` | Check the footage directly. For speech, either a person or an independent Astra reviewer can listen to the actual mix. |
 | `PASS` | The automatic check ran and found nothing |
 
 **Exit 0 means that nothing checked was found broken. It does not mean that everything was checked**; the first line of the report says how many rows were not.
@@ -108,7 +115,7 @@ The tests do not show that a particular film is good, or that a hardware encoder
 
 ## What this is not
 
-- Not a product. These are working rules, published as they stand; they assume a creator who reviews every version and has the final word.
+- Not a product. These are working rules, published as they stand; the creator has the final word and need not repeat a passed listening review.
 - No footage, music, fonts or finished videos are included, and the film-specific renderers of individual explainer films are not part of this repository.
 - This is a cleaned snapshot of private working repositories, refreshed from time to time.
 

@@ -1,13 +1,14 @@
 # Bilibili upload
 
-How an episode goes onto Bilibili as a draft. One thing here is absolute (SKILL.md §三): **the upload is
-saved as a draft, and it is submitted only after the creator's explicit go-ahead for that episode.** The
-creator reviews each episode before it goes out. Preparing materials is not permission to publish.
+The creator can post their own work without AI approval (SKILL.md §三). For delegated work, check the
+existing brief or standing permission against the episode, platform, action and schedule. Act within that
+scope without asking twice. **Public submission on the creator's behalf requires explicit authorization.**
+Keep the creator's final review separate. Preparing materials or passing a speech review grants no posting rights.
 Everything else is a checklist that has worked; adjust it when the page or the creator's wishes change.
 Account facts (collections, earlier versions and their plays) live in project state.
 
 ## Workflow
-Uploading as a draft is part of the workflow.
+Follow these upload steps only to the extent authorized. A materials-only brief ends with the local package.
 1. **Files.** Put the final Bilibili cut, both covers and the text (title, tags, description, chapters) in
    one folder named after the episode (a "to publish" folder the creator chooses), so the creator can also
    upload by hand without searching.
@@ -22,11 +23,12 @@ Uploading as a draft is part of the workflow.
 4. **Form.** Fill from the publication package and check each field after typing (a click that scrolls
    the page can send text into the wrong box). The remaining fields appear only after the video is chosen;
    check the page's real limits there.
-5. **Draft.** Save as draft, reopen it and check every field (drafts keep only some fields). Show the
-   creator the filled draft (screenshots) with the rest of the delivery.
-6. **Submit** only after the creator's go-ahead: reopen the draft, re-check, submit. One draft per episode;
-   if a duplicate appears, ask the creator before deleting it.
-7. **After submit.** When the video passes review: put it into its collection section (chosen in the
+5. **Draft.** If the brief covers only filling the form, stop there. When authorized to save a draft,
+   save it, reopen it and check every field (drafts keep only some fields). Show the creator the result
+   with the rest of the delivery. Keep one draft per episode. Ask before deleting a duplicate.
+6. **Submit.** A draft-only brief ends before submission. With explicit publishing authority, check
+   the final cut, fields and schedule, then submit once. Verify the result before retrying.
+7. **After submit.** Within the agreed scope, once the video passes review, put it into its collection section (chosen in the
    collection manager, not on the upload page), write the pinned first comment, update the previous
    episode's pinned comment with this link, and record the BV id and publish time in the series registry.
 
@@ -94,7 +96,7 @@ Uploading as a draft is part of the workflow.
   series first. A finale's pinned comment links the next series' first episode; an older version of a
   re-cut points to the new collection.
 
-## Before asking for the go-ahead (PUB-01..10)
+## Publication checklist (PUB-01..10)
 A checklist for the publication package; whoever reviews (`roles.md`) can run through it.
 - **PUB-01** Title follows the formula, fits the page, every claim is in the cut.
 - **PUB-02** Tags within the page limit, all places really shown.
@@ -104,8 +106,8 @@ A checklist for the publication package; whoever reviews (`roles.md`) can run th
 - **PUB-05** EP number the same in opener, teaser, cover tag, file name, title and collection section.
 - **PUB-06** Creator declaration as recorded in project state; nothing else ticked or unticked silently.
 - **PUB-07** SRTs for each burned-in language kept locally and matching the burned-in lines; no CC on top.
-- **PUB-08** Saved as a draft, a screenshot of the filled draft in the delivery; nothing submitted.
-- **PUB-09** After the creator's go-ahead: pinned comment, previous episode's comment updated, registry
+- **PUB-08** For draft-only work, include the filled draft screenshot in the delivery and stop before submission.
+- **PUB-09** After verified publication, complete authorized comment updates and keep the registry
   marked published with the BV id.
 - **PUB-10** (optional) Later, when the creator wants it: click-through rate, average view duration,
   retention and the danmaku curve (`danmaku_curve.py`) into the project notes; a drop at a known segment

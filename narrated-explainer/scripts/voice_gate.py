@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""One command that says whether a synthesised Mandarin narration may go out.  Stands alone: no project imports.
+"""Run technical checks on synthesised Mandarin clips. This command never evaluates listening quality or release approval.
 
   python -X utf8 voice_gate.py <wav_dir> <lines.tsv> [--json out.json] [--no-asr]
   python -X utf8 voice_gate.py --one <clip.wav> "<the sentence>"
   python -X utf8 voice_gate.py --help
 
 lines.tsv: one line per clip, "<id><TAB><text to be spoken>"; the clip is <wav_dir>/<id>.wav (any format ffmpeg reads).
-<wav_dir>/gate_accept.tsv (optional): "<id><TAB><check><TAB><reason>" for findings a person has listened to and accepted
-(check is one of burst, digital, offpunct, nopause, misread, listen). Accepted findings are listed but do not fail the gate.
+<wav_dir>/gate_accept.tsv (optional): "<id><TAB><check><TAB><reason>" for findings checked by ear on this version
+(check is one of burst, digital, offpunct, nopause, misread, listen). Rows need a reason. Accepted findings remain in the technical report.
 
 Checks (rules and reasons: references/narration-and-pronunciation.md):
   burst     a sliver of sound (0.02-0.16 s) with silence on both sides, i.e. a puff of breath inside a pause
@@ -18,11 +18,13 @@ Checks (rules and reasons: references/narration-and-pronunciation.md):
   misread   the recogniser heard different syllables from the script (pinyin compared, tones ignored; numbers are
             compared by value; words in Latin letters cannot be compared and are printed as notes)
   listen    one syllable differs and shares its initial or its final with the script (团/环, 长 zhang/chang):
-            either the recogniser or the voice slipped; a person listens, then accepts it or re-records
-Exit code 0 = every count is zero (after acceptances); 1 = something to fix or to listen to; 2 = could not run.
+            review the audio, then record the reason for accepting it or re-record
+Exit code 0 = the technical checks ran on a nonempty list with no outstanding counts or missing clips.
+1 = unresolved findings, missing clips, empty list or skipped ASR. 2 = could not run.
 Thresholds were set on the clips of a narrated film of ten-odd minutes whose narration the creator approved by ear,
 and on its raw (unshaped) takes. Clips are read at 24 kHz mono.
-The gate cannot hear tone of voice or whether a reading sounds natural: a person still listens to a sample.
+JSON verdict covers technical checks only. listening_review is always "not_assessed".
+A human or Astra must independently hear the current audio and pass all six listening criteria in SKILL.md.
 Needs ffmpeg on PATH and the Python packages numpy, faster_whisper, pypinyin, jieba. Speech recognition uses
 Whisper large-v3 on a CUDA GPU when available, else Whisper medium on the CPU (slow; models download on first use)."""
 import os, re, sys, json, glob, site, subprocess, difflib
@@ -40,7 +42,7 @@ SPOKEN = re.compile(r"[一-鿿A-Za-z0-9]")
 CN = "零一二三四五六七八九"
 INITIALS = ("zh", "ch", "sh", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "r", "z", "c", "s", "y", "w")
 NAMES = dict(burst="停顿里夹着小段声音", digital="停顿是纯静音", offpunct="停顿不在标点上", nopause="标点处没有停顿",
-             misread="念的和文案对不上", listen="单字读音可疑，要人听")
+             misread="念的和文案对不上", listen="单字读音可疑，待实听")
 NEED_ASR = ("offpunct", "nopause", "misread", "listen")
 
 
@@ -251,9 +253,9 @@ def check(wav, text, asr=True):
                 t_of[i1 + k] = (ct[j1 + k][1], ct[j1 + k][2])
             continue
         ref_part, hyp_part = "".join(spoken[i1:i2]), heard[j1:j2]
-        msg = f"文案「{''.join(spoken[max(0, i1 - 3):i1])}[{ref_part}]{''.join(spoken[i2:i2 + 3])}」 听到「{hyp_part[:24]}」"
+        msg = f"文案「{''.join(spoken[max(0, i1 - 3):i1])}[{ref_part}]{''.join(spoken[i2:i2 + 3])}」 转写「{hyp_part[:24]}」"
         if re.search(r"[A-Za-z]", ref_part + hyp_part):
-            res["notes"].append("外文，机器比不了，要人听：" + msg)
+            res["notes"].append("外文，机器比不了，待实听：" + msg)
         elif len(hyp_part) > 3 * len(ref_part) + 6:
             res["notes"].append("识别程序在这里乱了，这一处没查到：" + msg)
         elif i2 - i1 == 1 and j2 - j1 == 1 and (split_syl(rs[i1])[0] == split_syl(hs[j1])[0] or split_syl(rs[i1])[1] == split_syl(hs[j1])[1]):
@@ -346,17 +348,21 @@ def main():
         items, wdir = [("clip", args[1], args[0])], os.path.dirname(os.path.abspath(args[0]))
     else:
         wdir, items = args[0], []
-        for ln in open(args[1], encoding="utf-8-sig").read().splitlines():
+        with open(args[1], encoding="utf-8-sig") as source:
+            lines = source.read().splitlines()
+        for ln in lines:
             if "\t" in ln and ln.strip():
                 i, t = ln.split("\t", 1)
                 items.append((i.strip(), t.strip(), None))
     accept = {}
     ap = os.path.join(wdir, "gate_accept.tsv")
     if os.path.exists(ap):
-        for ln in open(ap, encoding="utf-8-sig").read().splitlines():
+        with open(ap, encoding="utf-8-sig") as source:
+            rows = source.read().splitlines()
+        for ln in rows:
             f = ln.split("\t")
-            if len(f) >= 2:
-                accept[(f[0].strip(), f[1].strip())] = f[2].strip() if len(f) > 2 else ""
+            if len(f) >= 3 and f[2].strip():
+                accept[(f[0].strip(), f[1].strip())] = f[2].strip()
     tot = {k: 0 for k in NAMES}
     acc = {k: 0 for k in NAMES}
     report, missing, notes, chars, secs = [], [], [], 0, 0.0
@@ -376,7 +382,7 @@ def main():
             if r[k]:
                 why = accept.get((i, k))
                 (acc if why is not None else tot)[k] += len(r[k])
-                report.append((i, k, r[k], (why or "已听过") if why is not None else None))
+                report.append((i, k, r[k], why))
         if (n + 1) % 25 == 0:
             print(f"  … {n + 1}/{len(items)}", flush=True)
     for i, k, lst, why in report:
@@ -392,20 +398,25 @@ def main():
     if missing:
         print("找不到录音的句子：", " ".join(missing))
     bad = sum(tot.values()) + len(missing)
-    if not asr:
-        verdict = "没跑识别，后四项没查，不能算通过"
+    if not items:
+        verdict = "技术检查未完成，句子清单为空或没有有效行"
+    elif not asr:
+        verdict = "技术检查未完成，没跑识别，后四项没查"
     elif not bad:
-        verdict = "通过（语气、好不好听仍要人听一小段）"
+        verdict = "技术检查通过"
     elif bad == tot["listen"]:
-        verdict = f"机器能查的都过了，还有 {bad} 处单字要人听：听过没问题的写进 gate_accept.tsv，有问题的重录"
+        verdict = f"技术检查有 {bad} 处疑音待实听。确认无误的写明理由记入 gate_accept.tsv，有问题的重录"
     else:
-        verdict = "没过"
-    print("结论：" + verdict)
+        verdict = "技术检查未通过"
+    print(verdict)
+    print("本脚本不评定听审。另核本版音频的人工实听或 Astra 独立实听证据，六项听感都要通过。")
     if jpath:
-        json.dump(dict(totals=tot, accepted=acc, missing=missing, verdict=verdict, notes=notes,
-                       findings=[dict(id=i, check=k, items=l, accepted=w) for i, k, l, w in report]),
-                  open(jpath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    return 0 if asr and not bad else 1
+        with open(jpath, "w", encoding="utf-8") as output:
+            json.dump(dict(totals=tot, accepted=acc, missing=missing, verdict=verdict, notes=notes,
+                           listening_review="not_assessed",
+                           findings=[dict(id=i, check=k, items=l, accepted=w) for i, k, l, w in report]),
+                      output, ensure_ascii=False, indent=1)
+    return 0 if items and asr and not bad else 1
 
 
 if __name__ == "__main__":

@@ -2,17 +2,39 @@
 
 A skill for Claude Code and Codex that turns a creator's local travel footage into review-ready episodes: Bilibili-length cuts that keep the creator's own voice whole, subtitles that follow the voice, bilingual place labels on the right shots, information cards, route maps, covers, post text for Bilibili and Xiaohongshu, and danmaku review after publishing. The skill text is written in Chinese.
 
-> 中文简介：一个给 Claude Code / Codex 用的技能，把本地旅行素材剪成可以审片的成片：保留创作者完整的原声、字幕跟着声音走、双语地名条出在真正到达的镜头上、信息卡和路线图、封面，以及 B 站和小红书的发布文案。附带渲染器、自动检查脚本和测试。规则以「默认做法 + 原因」写成，只有四条不能变：原片只读、不替创作者发布、隐私、事实核实。
+> 中文简介：一个给 Claude Code / Codex 用的技能，把本地旅行素材剪成可以审片的成片：保留创作者完整的原声、字幕跟着声音走、双语地名条出在真正到达的镜头上、信息卡和路线图、封面，以及 B 站和小红书的发布文案。附带渲染器、自动检查脚本和测试。规则以「默认做法 + 原因」写成，只有四条不能变：原片只读、代为发布或发送须有明确授权、保护隐私、核实事实。
 
 ## How the rules are organised
 
 [`travel-vlog-editor/SKILL.md`](travel-vlog-editor/SKILL.md) is the entry point, written in three tiers:
 
 1. **What the creator wants from a film** (§二): eight purposes; every other rule serves these.
-2. **The few absolutes** (§三): original footage is read-only; nothing is published or sent on the creator's behalf; privacy; verified facts.
+2. **The few absolutes** (§三): original footage is read-only; explicit authorization to publish or send on the creator's behalf; privacy; verified facts.
 3. **Defaults with reasons** (§四 problems that came up repeatedly in review, such as no specific dates on screen in travel vlogs; §五 everything else): the editor follows them unless they do not fit the episode, and says in the delivery note which one was not followed and why.
 
 Numbers are either the creator's own choices or measured references to compare against (§六). The check scripts report three outcomes, **broken / note / not checked**; only "broken" fails (§七). §八 explains how to adapt the skill to your own series.
+
+## Review and publication
+
+```mermaid
+flowchart TD
+    A["Local footage and edit plan"] --> B["Render a versioned cut"]
+    B --> C["qa_report.py and technical checks"]
+    C -->|"Broken"| B
+    C -->|"Review findings"| D{"Astra independently or a human listens to this cut. All six speech checks passed?"}
+    D -->|"Missing evidence"| U["Unverified. Listen to the current audio."]
+    U --> D
+    D -->|"Needs work"| B
+    D -->|"Yes"| E["Complete full picture, sound and editorial review"]
+    E -->|"Revise"| B
+    E -->|"Ready"| F["Deliver for the creator's final review"]
+    B -.-> G["Creator decides whether to post without AI approval"]
+    F -->|"Final cut and explicit publishing authorization"| H["Assistant posts within scope and checks the result"]
+```
+
+Either Astra independently listens to the current export or a human does. Record timecoded evidence for natural speech, tone, intonation, pauses, pronunciation and freedom from synthetic artifacts. All six need to pass. The creator need not listen again. The [listening checklist](travel-vlog-editor/references/qa.md#语音听审) starts unverified. The scripts do not contact Astra or publish.
+
+创作者自行决定投稿，无需向 AI 申请。助手按已有明确委托或长期授权直接办，不重复请示。代为发布或发送要确认已有授权覆盖该动作。语音听审、整片终审和代发授权分别记录。
 
 ## What is in this folder
 

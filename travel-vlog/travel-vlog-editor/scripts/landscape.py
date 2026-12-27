@@ -231,7 +231,8 @@ def render(c,w,total):
     unexpected=[b for b in black if b['start']>1 and b['end']<total-4.3]
     same_audio=audio_hash(c,pending)==audio_hash(c,c['audio_master'])
     qa_gate(v,a,total,lufs,peak,same_audio,unexpected)
-    qa=dict(status='TECHNICAL_PASS_VISUAL_REVIEW_REQUIRED',duration=float(v['duration']),audio_duration=float(a['duration']),size=[1920,1080],fps='30/1',decode='PASS',lufs=lufs,true_peak_dbtp=peak,audio_master_bitstream_identical=same_audio,caption_languages=['zh','en'],caption_count=len(c['captions']),source_intervals=c.get('edit_description','Unchanged; frame counts matched approved caches'),black_intervals=black,unexpected_black=unexpected,full_human_listening='NOT_CERTIFIED',word_sync_0_3s='NOT_CERTIFIED',every_frame_privacy_and_faces='NOT_CERTIFIED',native_editor='N/A: FFmpeg review export',sha256=sha(pending))
+    # Legacy readers use full_human_listening. Neither listening route is certified here.
+    qa=dict(status='TECHNICAL_PASS_VISUAL_REVIEW_REQUIRED',duration=float(v['duration']),audio_duration=float(a['duration']),size=[1920,1080],fps='30/1',decode='PASS',lufs=lufs,true_peak_dbtp=peak,audio_master_bitstream_identical=same_audio,caption_languages=['zh','en'],caption_count=len(c['captions']),source_intervals=c.get('edit_description','Unchanged; frame counts matched approved caches'),black_intervals=black,unexpected_black=unexpected,full_human_listening='NOT_CERTIFIED',speech_review='NOT_CERTIFIED',word_sync_0_3s='NOT_CERTIFIED',every_frame_privacy_and_faces='NOT_CERTIFIED',native_editor='N/A: FFmpeg review export',sha256=sha(pending))
     write(w/'qa.json',qa)
     output.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(pending,output)
     if sha(output)!=qa['sha256']: raise RuntimeError('Delivery hash mismatch: '+str(output))

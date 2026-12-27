@@ -236,7 +236,7 @@ def audit(cfg,path,total):
     passed=abs(vd-ad)<=.5 and abs(vd-total)<=.5 and abs(loud+16)<=1 and peak<=-1 and not black
     return dict(status='TECHNICAL_PASS_REVIEW_REQUIRED' if passed else 'FAILED_REQUIRES_REVIEW',decode='PASS',duration=vd,av_difference=abs(vd-ad),
                 planned_duration=total,lufs=loud,true_peak=peak,black_intervals=black,
-                not_certified=['Full human listening','Every word within 0.3s','Every-frame privacy and face treatment','Native editor round-trip'])
+                not_certified=['Full listening (Astra or human)','Every word within 0.3s','Every-frame privacy and face treatment','Native editor round-trip'])
 
 def render(root,cfg):
     work,timeline,total=compile_project(root,cfg)

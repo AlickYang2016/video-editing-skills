@@ -1,6 +1,6 @@
 # Checks before delivery
 
-What the check tools find, what each finding means, and what only a person can check. The tools are instruments, not gates (SKILL.md §七); what follows are defaults with reasons, read the way SKILL.md §六 says.
+What the check tools find, what each finding means, and what needs separate review. The tools are instruments, not gates (SKILL.md §七); what follows are defaults with reasons, read the way SKILL.md §六 says.
 
 ## Running the report
 
@@ -19,7 +19,7 @@ Every row of the report ends as one of these (the same words as SKILL.md §七):
 - **NOTE** — read it and decide. If you leave it as it is, say so in one line in the delivery note.
 - **NOT_CHECKED** — an input or the data was missing, or a check could not run. Write that it was not checked; it is never a failure.
 
-Two more labels appear in the table: `人工抽查` (only a person can check this row; the report gives sample times) and `PASS` (the check ran and found nothing). When a row has several, the heaviest shows: BROKEN > NOTE > NOT_CHECKED > 人工抽查 > PASS.
+Two more labels appear in the table: `人工抽查` (review outside the script, with sample times) and `PASS` (the check ran and found nothing). When a row has several, the heaviest shows: BROKEN > NOTE > NOT_CHECKED > 人工抽查 > PASS.
 
 The check scripts follow the same split: each exits 1 only for a broken finding and 0 otherwise; `--strict` brings back the old "any finding exits 1" where that is useful (a batch rerun, a regression check). Usage lines are in `tools.md`.
 
@@ -67,11 +67,26 @@ Missing `places.json`, `coords.csv`, `onsets.json`, `words.json`, `facts.json`, 
 
 Only where going on would waste the render or produce a broken file: the work directory in use by another render, frames it cannot count, a talk cut inside a sentence (CUT-03, before any encoding; a segment's cuts can be waived with `"cut_ok": "<reason>"`). Details in `scripts/project_renderer/README.md`.
 
+## 语音听审
+
+默认可请 Astra 独立实听，也可人工实听，任选其一。听审通过后无需创作者再听。只在已授权的素材处理范围内给实听方当前导出的实际音频，保留现场声、混音和前后语境。先听再对稿，避免暗示结论。
+
+按时码逐项记「通过／退修／未验证」和听到的依据。
+
+- 像真人说话吗？整句话听起来是否自然连贯？
+- 语气是否合当时的情绪和现场气氛？
+- 语调的重音、升降和句尾是否自然？
+- 停顿是否顺着意思，剪口有无截断气口、尾字？
+- 读音是否准确，尤其是地名、人名、多音字？
+- 反 AI 感测试能否通过，有无机械节奏、重复腔调或拼接痕迹？
+
+`qa_report.py` 只给未验证的空表。另记成片 SHA-256、音轨来源、实听方和覆盖时码。六项都有实听依据且全过，才算相应范围通过。退修后按新导出复听，抽听不代表整片。缺音频、错版、缺项或无实听依据都不能判通过。Claude/Opus 文本复核、转写、脚本和声学指标都不能代听。整片视听、其他质检、创作者终审和代发授权分别核实。
+
 ## What a person checks
 
 The tools cannot do these; the report lists sample times for them.
 
-- **Listen through the whole film once** at normal speed, with headphones: cut-off words, noise, music jumps, the live sounds the creator filmed on purpose (a train whistle, for example).
+- **Check the whole mix once** at normal speed (use headphones for a manual check). Listen for cut-off words, noise, music jumps, the live sounds the creator filmed on purpose (a train whistle, for example).
 - **Privacy** (SKILL.md §三): names, accounts, faces, addresses, dates on screens; the companion rules in the project (`people.json`), with doubtful shots listed for the creator to check before publishing.
 - **Subtitles at phone size**: the longest lines, the lines that moved up, proper nouns and odd-looking captions against the picture.
 - **Facts** (SKILL.md §三): place names and local spellings with their sources; every claim in the title, cover and first description line is in the cut.

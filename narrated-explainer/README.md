@@ -8,15 +8,35 @@ The rules were distilled from the review notes of real productions. Each rule is
 
 ## What it covers
 
-- **Workflow order** — script first, then narration, then pictures, with the creator signing off at each step, because a single changed word re-times every later shot.
+- **Workflow order** — script first, then narration, then pictures, with creator approval for the script and preview, and a separate listening review of the narration, because a single changed word re-times every later shot.
 - **Script writing** — openings and hooks, explaining why a person mattered, quotations, memes, honorifics, sensitive topics and legal allegations, and a checklist against "machine-written" narration (missing connectives, telegraphic sentences, unspoken contrasts, stacked hedges).
-- **Narration and pronunciation** — pauses only on punctuation, removing breath bursts and pure digital silence in pauses, a per-film pronunciation table for polyphonic characters, speaking rate measured in characters per minute, and using speech recognition and pitch tracks to "listen" for errors an assistant cannot hear.
+- **Narration and pronunciation** — pauses only on punctuation, removing breath bursts and pure digital silence in pauses, a per-film pronunciation table for polyphonic characters, speaking rate measured in characters per minute, and using recognition and pitch tracks to flag potential errors for listening.
 - **Pictures and maps** — archive photos used with restraint, on-screen text synchronised with the narration and legible on a phone, original names above transliterations, zoom-in sequences, watermark, complete base maps with real borders, drawn to the legal requirements of the platform's jurisdiction.
 - **Music and sound** — matching mood, steady music-bed level, starting mix parameters.
 - **Review rounds** — batching notes, short preview clips before full renders, verifying fixes at the exact spot that was flagged, independent sub-agent review before delivery.
 - **Covers and publishing** — 16:9 and 4:3 covers, the publishing package, Bilibili upload-page specifics, chapters, and replacing the file of a published video while keeping bullet comments (danmaku) in sync.
 - **Rendering** — the architecture of a code-drawn film (timeline from narration durations, declarative shot table, frame renderer, per-shot cache keyed by a hash of the shot spec plus an engine version, parallel rendering, final encode, automated checks), and habits for fast, observable renders.
 - **Benchmarks** — measurements (speaking rate, pause frequency, music-to-voice level, shot length) comparing one film with popular explainer channels, given as reference values, not limits.
+
+## Listening and release decisions
+
+```mermaid
+flowchart TD
+    A["Approved script and recorded narration"] --> B["Run voice_gate.py on current clips"]
+    B --> C{"Technical findings resolved?"}
+    C -->|"No"| D["Fix or verify flagged clips in context"]
+    D --> B
+    C -->|"Yes"| E{"Did a human or Astra independently hear the current audio and pass all six criteria?"}
+    E -->|"Missing evidence"| F["Listen to uncovered passages"]
+    F --> E
+    E -->|"Fault"| D
+    E -->|"All six pass"| G["Preview, production checks and creator final review"]
+    G --> H["Creator decides when to post. An assistant needs explicit authority to publish"]
+```
+
+For the [listening review](SKILL.md#语音听审), either a human or Astra independently hears the current audio. Record whether the speech sounds human, the tone fits, the intonation is natural, the pauses make sense, pronunciation is accurate and the delivery is free of synthetic artifacts. All six must pass. No second listen by the creator is required. Record the version, listener, time ranges and observations. A transcript, text review or script cannot replace audio evidence.
+
+The creator can submit their own work without permission from an AI. Carry out explicit requests and standing instructions within scope without asking again. Publishing on behalf of the creator requires explicit authorisation covering that release.
 
 ## What is included
 
@@ -34,8 +54,11 @@ narrated-explainer/
 │   ├── render-and-delivery.md
 │   ├── de-ai-checklist.md
 │   └── benchmarks.md
+├── tests/
+│   ├── test_render_speed.py
+│   └── test_voice_gate.py
 └── scripts/
-    ├── voice_gate.py            narration gate: six counts per run (breath bursts, digital silence,
+    ├── voice_gate.py            technical checks: six counts per run (breath bursts, digital silence,
     │                            pauses off punctuation, punctuation without pause, misreadings, syllables to check by ear)
     ├── pause_map.py             where each pause in a clip falls, incl. a timestamp-drift-proof "prefix" mode
     ├── tone_check.py            per-character pitch to check the tone of a polyphonic character
@@ -43,6 +66,10 @@ narrated-explainer/
 ```
 
 Every script prints its usage with `--help`.
+
+`voice_gate.py` reports six technical counts. In JSON, `verdict` covers the technical checks only. The script always sets `listening_review` to `"not_assessed"`. Exit code 0 means no outstanding technical findings. Missing clips, an empty list, unresolved findings or skipped recognition return 1. Execution errors return 2. Record a verified exception as `clip_id<TAB>check<TAB>reason` in `gate_accept.tsv`. An empty reason never clears a finding.
+
+Run the offline tests from this directory with `python -B -X utf8 -m unittest discover -s tests`. The report tests use simulated findings and require no audio files, models or paid services.
 
 ## What is not included
 
