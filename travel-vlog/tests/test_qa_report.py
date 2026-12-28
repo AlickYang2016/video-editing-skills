@@ -35,7 +35,7 @@ def rows_of(text):
 
 
 class ReportTest(unittest.TestCase):
-    def test_technical_pass_does_not_certify_speech(self):
+    def technical_pass_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             report = qa_report.Report.__new__(qa_report.Report)
@@ -46,9 +46,23 @@ class ReportTest(unittest.TestCase):
             self.assertEqual(report.write(), 0)
             text = report.a.output.read_text(encoding='utf-8')
             self.assertEqual(set(rows_of(text).values()), {'PASS'})
-            self.assertIn('Astra 独立实听或人工实听', text)
-            for item in ('像真人说话', '语气', '语调', '停顿', '读音', '反 AI 感'):
-                self.assertIn(f'| {item} | 未验证 |', text)
+            return text
+
+    def test_technical_pass_does_not_certify_speech(self):
+        text = self.technical_pass_report()
+        self.assertIn('Astra 独立实听或人工实听', text)
+        for item in ('像真人说话', '语气', '语调', '停顿', '读音', '反 AI 感'):
+            self.assertIn(f'| {item} | 未验证 |', text)
+
+    def test_weighted_template_does_not_fill_scores(self):
+        text = self.technical_pass_report()
+        weights = {'停顿': 35, '读音': 30, '语调': 15, '像真人说话': 10, '语气': 5, '反 AI 感': 5}
+        for item, weight in weights.items():
+            self.assertIn(f'| {item} | 未验证 | {weight} |', text)
+        self.assertIn('未取整总分达到 80', text)
+        self.assertIn('时长加权', text)
+        self.assertIn('局部修复', text)
+        self.assertNotIn('逐项通过才算听审通过', text)
 
     def test_export_audit_keeps_listening_separate(self):
         import vlog

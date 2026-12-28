@@ -21,18 +21,19 @@ flowchart TD
     A["Local footage and edit plan"] --> B["Render a versioned cut"]
     B --> C["qa_report.py and technical checks"]
     C -->|"Broken"| B
-    C -->|"Review findings"| D{"Astra independently or a human listens to this cut. All six speech checks passed?"}
+    C -->|"Review findings"| D{"Weighted review of this cut by independent Astra or a human"}
     D -->|"Missing evidence"| U["Unverified. Listen to the current audio."]
     U --> D
-    D -->|"Needs work"| B
-    D -->|"Yes"| E["Complete full picture, sound and editorial review"]
+    D -->|"Below 80 or confirmed critical error"| R["Repair affected passages and recheck in context"]
+    R --> B
+    D -->|"At least 80 and no critical errors, or no speech"| E["Complete full picture, sound and editorial review"]
     E -->|"Revise"| B
     E -->|"Ready"| F["Deliver for the creator's final review"]
     B -.-> G["Creator decides whether to post without AI approval"]
     F -->|"Final cut and explicit publishing authorization"| H["Assistant posts within scope and checks the result"]
 ```
 
-Either Astra independently listens to the current export or a human does. Record timecoded evidence for natural speech, tone, intonation, pauses, pronunciation and freedom from synthetic artifacts. All six need to pass. The creator need not listen again. The [listening checklist](travel-vlog-editor/references/qa.md#语音听审) starts unverified. The scripts do not contact Astra or publish.
+Either Astra independently listens to the current export or a human does. Score each item from 1 to 5. Phrasing and breaths carry 35 points, pronunciation 30, intonation 15, human delivery 10, tone 5 and freedom from synthetic artifacts 5. A plain default tone can earn full marks. Weight speech segments by duration. Minor flaws can pass if the unrounded score meets the initial target of 80/100. Repair confirmed misreadings and cuts that obscure meaning even at high scores. The creator need not listen again. Record timecoded evidence in the [listening checklist](travel-vlog-editor/references/qa.md#语音听审), which starts unverified. The scripts do not contact Astra or publish.
 
 创作者自行决定投稿，无需向 AI 申请。助手按已有明确委托或长期授权直接办，不重复请示。代为发布或发送要确认已有授权覆盖该动作。语音听审、整片终审和代发授权分别记录。
 

@@ -45,6 +45,7 @@ class VoiceGateReportTest(unittest.TestCase):
             self.assertIn(data["verdict"], output.getvalue())
             self.assertIn("人工", output.getvalue())
             self.assertIn("Astra 独立实听", output.getvalue())
+            self.output = output.getvalue()
             return code, data
 
     def test_zero_counts_clear_technical_checks_only(self):
@@ -52,6 +53,14 @@ class VoiceGateReportTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(sum(data["totals"].values()), 0)
         self.assertEqual(data["verdict"], "技术检查通过")
+
+    def test_weighted_review_is_left_to_the_listener(self):
+        _, data = self.report()
+        advice = self.output
+        self.assertIn("80", advice)
+        self.assertIn("实听确认的错读", advice)
+        self.assertNotIn("六项听感都要通过", advice)
+        self.assertEqual(data["listening_review"], "not_assessed")
 
     def test_uncertain_syllable_needs_listening(self):
         code, data = self.report(listen=True)

@@ -29,7 +29,7 @@ flowchart TD
         media --> technical["technical_notes: stream lengths, decode, loudness, true peak"]
         technical --> rows
         rows --> result["Markdown report; exit 1 only if a row is BROKEN"]
-        result --> listen["Review spoken audio separately: independent Astra or human listener"]
+        result --> listen["Separate weighted listening review by Astra or a human"]
     end
 
     subgraph explainer["narrated-explainer: render_speed.py"]
@@ -45,7 +45,7 @@ flowchart TD
 
 ### Listening and publishing
 
-For spoken audio, have Astra listen independently or have a person listen. One review is enough. Check the actual mix for human delivery, tone, intonation, pauses, pronunciation and telltale signs of synthetic speech. Recheck affected lines and transitions after fixes. A transcript or a clean report alone cannot establish that the speech sounds natural.
+Have Astra listen independently or have a person listen to the actual mix. One review is enough. Score phrasing and breaths (35), pronunciation (30), intonation (15), human delivery (10), tone (5) and synthetic artifacts (5). Use the [vlog](travel-vlog/travel-vlog-editor/references/qa.md#语音听审) or [narration](narrated-explainer/SKILL.md#语音听审) rubric. The initial target is 80/100 with no confirmed critical error. Recheck affected lines and transitions after fixes. A transcript or a clean report alone cannot establish that the speech sounds natural.
 
 Creators can publish their own work. An assistant can submit on their behalf within an explicit agreement covering a single item, a batch or ongoing work. Preparing a package alone does not grant that permission.
 

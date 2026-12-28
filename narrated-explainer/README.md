@@ -10,7 +10,7 @@ The rules were distilled from the review notes of real productions. Each rule is
 
 - **Workflow order** — script first, then narration, then pictures, with creator approval for the script and preview, and a separate listening review of the narration, because a single changed word re-times every later shot.
 - **Script writing** — openings and hooks, explaining why a person mattered, quotations, memes, honorifics, sensitive topics and legal allegations, and a checklist against "machine-written" narration (missing connectives, telegraphic sentences, unspoken contrasts, stacked hedges).
-- **Narration and pronunciation** — pauses only on punctuation, removing breath bursts and pure digital silence in pauses, a per-film pronunciation table for polyphonic characters, speaking rate measured in characters per minute, and using recognition and pitch tracks to flag potential errors for listening.
+- **Narration and pronunciation** — pauses guided by phrasing, natural breaths between sentences, a pronunciation table for neutral tones and context-dependent readings, rate in characters per minute, and recognition and pitch tracks to flag potential errors for listening.
 - **Pictures and maps** — archive photos used with restraint, on-screen text synchronised with the narration and legible on a phone, original names above transliterations, zoom-in sequences, watermark, complete base maps with real borders, drawn to the legal requirements of the platform's jurisdiction.
 - **Music and sound** — matching mood, steady music-bed level, starting mix parameters.
 - **Review rounds** — batching notes, short preview clips before full renders, verifying fixes at the exact spot that was flagged, independent sub-agent review before delivery.
@@ -26,15 +26,15 @@ flowchart TD
     B --> C{"Technical findings resolved?"}
     C -->|"No"| D["Fix or verify flagged clips in context"]
     D --> B
-    C -->|"Yes"| E{"Did a human or Astra independently hear the current audio and pass all six criteria?"}
+    C -->|"Yes"| E{"Weighted review of the current mix by a human or independent Astra"}
     E -->|"Missing evidence"| F["Listen to uncovered passages"]
     F --> E
-    E -->|"Fault"| D
-    E -->|"All six pass"| G["Preview, production checks and creator final review"]
+    E -->|"Below 80 or confirmed critical error"| D
+    E -->|"At least 80 and no critical errors"| G["Preview, production checks and creator final review"]
     G --> H["Creator decides when to post. An assistant needs explicit authority to publish"]
 ```
 
-For the [listening review](SKILL.md#语音听审), either a human or Astra independently hears the current audio. Record whether the speech sounds human, the tone fits, the intonation is natural, the pauses make sense, pronunciation is accurate and the delivery is free of synthetic artifacts. All six must pass. No second listen by the creator is required. Record the version, listener, time ranges and observations. A transcript, text review or script cannot replace audio evidence.
+For the [listening review](SKILL.md#语音听审), have a human or an independent Astra reviewer listen to the current audio. Rate six dimensions from 1 to 5. Phrasing and breaths carry 35 points, pronunciation 30, intonation 15, human delivery 10, tone 5 and freedom from synthetic artifacts 5. A plain default tone can earn full marks. Weight segments by their duration and compare the unrounded score to the initial target of 80/100. Minor flaws can pass. Always repair confirmed misreadings and cuts that obscure meaning, then listen again in context. Record the version, listener, time ranges, scores and observations. A transcript or script cannot replace audio evidence. The creator need not listen again.
 
 The creator can submit their own work without permission from an AI. Carry out explicit requests and standing instructions within scope without asking again. Publishing on behalf of the creator requires explicit authorisation covering that release.
 

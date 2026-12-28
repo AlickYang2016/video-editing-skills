@@ -24,7 +24,7 @@ Exit code 0 = the technical checks ran on a nonempty list with no outstanding co
 Thresholds were set on the clips of a narrated film of ten-odd minutes whose narration the creator approved by ear,
 and on its raw (unshaped) takes. Clips are read at 24 kHz mono.
 JSON verdict covers technical checks only. listening_review is always "not_assessed".
-A human or Astra must independently hear the current audio and pass all six listening criteria in SKILL.md.
+A human or an independent Astra reviewer scores the current audio using the weighted rubric in SKILL.md.
 Needs ffmpeg on PATH and the Python packages numpy, faster_whisper, pypinyin, jieba. Speech recognition uses
 Whisper large-v3 on a CUDA GPU when available, else Whisper medium on the CPU (slow; models download on first use)."""
 import os, re, sys, json, glob, site, subprocess, difflib
@@ -409,7 +409,8 @@ def main():
     else:
         verdict = "技术检查未通过"
     print(verdict)
-    print("本脚本不评定听审。另核本版音频的人工实听或 Astra 独立实听证据，六项听感都要通过。")
+    print("本脚本不评定听审。人工实听或 Astra 独立实听本版音频，依 SKILL.md 按六项加权，"
+          "未取整总分达到 80 且无明确硬伤可通过。实听确认的错读或影响理解的断词截字须局部修复复听。")
     if jpath:
         with open(jpath, "w", encoding="utf-8") as output:
             json.dump(dict(totals=tot, accepted=acc, missing=missing, verdict=verdict, notes=notes,
